@@ -126,7 +126,8 @@
    *  무대 크기 맞춤 · 좌표 변환
    * ============================================================ */
   const stage = $("#stage");
-  const backdrop = $("#backdrop");
+  stage.style.width = px(W);
+  stage.style.height = px(H);
   let S = 1,
     OX = 0,
     OY = 0;
@@ -140,8 +141,9 @@
     OX = (vw - W * S) / 2;
     OY = (vh - H * S) / 2;
     stage.style.transform = `translate(${OX}px, ${OY}px) scale(${S})`;
-    const portraitMobile = vh > vw && !finePointer;
-    document.body.classList.toggle("portrait-mobile", portraitMobile);
+    // 세로 전용 게임: 휴대폰을 가로로 눕히면 안내
+    const landscapeMobile = vw > vh && !finePointer;
+    document.body.classList.toggle("landscape-mobile", landscapeMobile);
   }
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", () => setTimeout(fit, 250));
@@ -149,15 +151,15 @@
   const toStage = (e) => ({ x: (e.clientX - OX) / S, y: (e.clientY - OY) / S });
 
   /* ============================================================
-   *  장면 전환 — 일반 페이지처럼 짧은 페이드
+   *  장면 전환 — 애니메이션 없이 즉시 교체
    *  네 장면은 같은 자리(0,0)에 겹쳐 두고 현재 장면만 표시합니다.
-   *  (예전처럼 4096×2720 큰 판 위를 카메라로 이동하면 휴대폰이 메모리 부족으로 탭을 종료함)
+   *  (화면 전체를 덮는 페이드도 휴대폰에서는 매 프레임 전체 합성이라 생략)
    * ============================================================ */
   const SCENES = {
-    build: { el: $("#sceneBuild"), bg: () => C.images.bgKitchen },
-    cook: { el: $("#sceneCook"), bg: () => C.images.bgStove },
-    side: { el: $("#sceneSide"), bg: () => C.images.bgKitchen },
-    result: { el: $("#sceneResult"), bg: () => C.images.bgKitchen },
+    build: { el: $("#sceneBuild") },
+    cook: { el: $("#sceneCook") },
+    side: { el: $("#sceneSide") },
+    result: { el: $("#sceneResult") },
   };
   function showScene(name) {
     // display:none 이면 브라우저가 그 장면을 그리지 않고 메모리도 돌려줄 수 있음
@@ -165,34 +167,10 @@
       SCENES[k].el.style.display = k === name ? "" : "none";
   }
   showScene("build");
-  // 전환용 가림막(장면 위 · HUD 아래)
-  const fade = el("div", "", stage, {
-    "aria-hidden": "true",
-    style: {
-      position: "absolute",
-      inset: "0",
-      background: "#14140f",
-      opacity: "0",
-      pointerEvents: "none",
-      zIndex: "40",
-    },
-  });
-  function setBackdrop(name) {
-    const p = SCENES[name].bg();
-    backdrop.style.backgroundImage = hasImg(p)
-      ? `url("${encodeURI(p)}")`
-      : "none";
-  }
   async function moveCamera(name) {
     state.scene = name;
-    state.busy = true;
     SFX.whoosh();
-    fade.style.pointerEvents = "auto"; // 전환 중 입력 막기
-    await gsap.to(fade, { opacity: 1, duration: dur(0.16), ease: "power1.in" });
     showScene(name);
-    setBackdrop(name);
-    await gsap.to(fade, { opacity: 0, duration: dur(0.2), ease: "power1.out" });
-    fade.style.pointerEvents = "none";
     state.busy = false;
   }
 
@@ -288,61 +266,24 @@
     if (!m) return;
     const a = m.querySelector(".m-main"),
       b = m.querySelector(".m-sub");
-    if (a.textContent === main && b.textContent === sub) {
-      if (shake) wiggle(m, 1.4);
-      return;
+    if (a.textContent !== main || b.textContent !== sub) {
+      a.textContent = main;
+      b.textContent = sub;
+      b.style.display = sub ? "block" : "none";
     }
-    gsap
-      .timeline()
-      .to(m, {
-        rotationX: 70,
-        opacity: 0.4,
-        duration: dur(0.14),
-        ease: "power1.in",
-        transformPerspective: 600,
-      })
-      .add(() => {
-        a.textContent = main;
-        b.textContent = sub;
-        b.style.display = sub ? "block" : "none";
-      })
-      .to(m, {
-        rotationX: 0,
-        opacity: 1,
-        duration: dur(0.22),
-        ease: "back.out(2)",
-      });
     if (shake) wiggle(m, 1.4);
   }
+  // 안내용 짧은 흔들기(요소 하나의 transform 만 바꿈)
   function wiggle(target, strength = 1) {
     if (!target) return;
-    const a = mv(5 * strength);
+    const a = mv(4 * strength);
     gsap.fromTo(
       target,
       { rotation: 0 },
       {
-        keyframes: [
-          { rotation: -a },
-          { rotation: a },
-          { rotation: -a * 0.6 },
-          { rotation: a * 0.4 },
-          { rotation: 0 },
-        ],
-        duration: dur(0.6),
+        keyframes: [{ rotation: -a }, { rotation: a }, { rotation: 0 }],
+        duration: dur(0.3),
         ease: "sine.inOut",
-        overwrite: "auto",
-      },
-    );
-  }
-  function hop(target) {
-    gsap.fromTo(
-      target,
-      { y: 0 },
-      {
-        keyframes: [
-          { y: -mv(18), duration: 0.16, ease: "power2.out" },
-          { y: 0, duration: 0.3, ease: "bounce.out" },
-        ],
         overwrite: "auto",
       },
     );
@@ -365,16 +306,9 @@
       });
     }
     noteEl.innerHTML = `<span class="m-main">${text}</span>`;
-    gsap.fromTo(
-      noteEl,
-      { y: -160, opacity: 0 },
-      { y: 0, opacity: 1, duration: dur(0.4), ease: "back.out(1.6)" },
-    );
+    noteEl.style.display = "block";
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(
-      () => gsap.to(noteEl, { y: -160, opacity: 0, duration: dur(0.35) }),
-      2600,
-    );
+    noteTimer = setTimeout(() => (noteEl.style.display = "none"), 2600);
   }
 
   /* ============================================================
@@ -398,11 +332,15 @@
     for (const cat of window.CATEGORIES) {
       const items = window.INGREDIENTS.filter((i) => i.category === cat.id);
       if (!items.length) continue;
-      const well = el("div", "station-well", st);
+      const well = el("div", `station-well ${cat.id}`, st);
       el("div", `tape cat-label ${cat.id}`, well, { text: cat.label });
+      const cols =
+        typeof B.station.cols === "object"
+          ? B.station.cols[cat.id] || 6
+          : B.station.cols;
       const grid = el("div", "bins", well, {
         style: {
-          gridTemplateColumns: `repeat(${B.station.cols}, ${B.station.binSize}px)`,
+          gridTemplateColumns: `repeat(${cols}, ${B.station.binSize}px)`,
           gap: px(B.station.gap),
         },
       });
@@ -420,20 +358,6 @@
         el("span", "bin-count", b);
         if (ing.needsCook) el("span", "bin-cook", b, { text: "굽기" });
         ui.bins[ing.id] = b;
-        if (finePointer) {
-          b.addEventListener("pointerenter", () => {
-            if (!state.hold)
-              gsap.to(b, {
-                y: -mv(8),
-                scale: 1.04,
-                duration: 0.2,
-                ease: "power2.out",
-              });
-          });
-          b.addEventListener("pointerleave", () =>
-            gsap.to(b, { y: 0, scale: 1, duration: 0.25, ease: "power2.out" }),
-          );
-        }
         // 키보드 사용자: Enter/Space 로 바로 담기
         b.addEventListener("click", (e) => {
           if (e.detail === 0) keyboardPick(ing.id);
@@ -553,37 +477,13 @@
     tongs.y = y;
     gsap.set(tongs.el, { x: x - tongs.tipX, y: y - tongs.tipY });
   }
-  function tongsGlide(x, y, d = 0.25) {
-    return new Promise((res) => {
-      const o = { x: tongs.x, y: tongs.y };
-      gsap.to(o, {
-        x,
-        y,
-        duration: dur(d),
-        ease: "power2.inOut",
-        onUpdate: () => tongsTo(o.x, o.y),
-        onComplete: res,
-      });
-    });
-  }
   function tongsShow(v) {
     if (tongs.shown === v) return;
     tongs.shown = v;
-    gsap.to(tongs.el, { opacity: v ? 1 : 0, duration: 0.15 });
+    tongs.el.style.opacity = v ? "1" : "0";
   }
-  const tongsClose = () =>
-    gsap.to(tongs.img, {
-      scaleY: 0.84,
-      duration: dur(0.12),
-      ease: "power2.out",
-    });
-  const tongsOpen = () =>
-    gsap.to(tongs.img, {
-      scaleY: 1.14,
-      duration: dur(0.1),
-      ease: "power2.out",
-    });
-  const tongsRest = () => gsap.to(tongs.img, { scaleY: 1, duration: dur(0.2) });
+  const tongsClose = () => gsap.set(tongs.img, { scaleY: 0.84 });
+  const tongsOpen = () => gsap.set(tongs.img, { scaleY: 1.1 });
   function tongsHold(food) {
     tongs.food.innerHTML = "";
     if (!food) return;
@@ -592,16 +492,7 @@
     food.style.left = px(-w / 2);
     food.style.top = px(-h / 2);
     tongs.food.appendChild(food);
-    gsap.fromTo(
-      food,
-      { scale: 0.45, rotation: -B.tongs.angle - 10 },
-      {
-        scale: 0.82,
-        rotation: -B.tongs.angle,
-        duration: dur(0.22),
-        ease: "back.out(2)",
-      },
-    );
+    gsap.set(food, { scale: 0.82, rotation: -B.tongs.angle });
   }
 
   /* ---------- 그릇 재료 ---------- */
@@ -646,39 +537,15 @@
     return p;
   }
 
-  function dropAnimation(item, fromRot) {
-    const p = item.el,
-      f = p.firstChild;
-    const b = mv(B.dropBounce);
-    gsap.set(p, { zIndex: item.z });
-    gsap.fromTo(
-      p,
-      { rotation: fromRot },
-      { rotation: item.rot, duration: dur(0.42), ease: "power2.out" },
-    );
-    gsap
-      .timeline()
-      .fromTo(
-        f,
-        { y: -mv(120), scale: 0.86 },
-        { y: 0, scale: 1, duration: dur(0.26), ease: "power2.in" },
-      )
-      .add(() => SFX.drop())
-      .to(f, { scaleY: 0.92, scaleX: 1.05, duration: 0.05, ease: "power1.out" })
-      .to(f, {
-        y: -b,
-        scaleY: 1.02,
-        scaleX: 0.99,
-        duration: dur(0.13),
-        ease: "power1.out",
-      })
-      .to(f, {
-        y: 0,
-        scaleY: 1,
-        scaleX: 1,
-        duration: dur(0.16),
-        ease: "bounce.out",
-      });
+  // 담기: 애니메이션 없이 바로 자리에 놓고 소리만
+  function dropAnimation(item) {
+    gsap.set(item.el, {
+      x: item.x,
+      y: item.y,
+      rotation: item.rot,
+      zIndex: item.z,
+    });
+    SFX.drop();
   }
 
   function addToBowl(id, cook, local) {
@@ -693,7 +560,7 @@
     };
     state.items.push(item);
     itemElement(item);
-    dropAnimation(item, item.rot + rand(-40, 40));
+    dropAnimation(item);
     refreshReceipt(receiptKey(item));
     refreshBins();
     return item;
@@ -783,82 +650,39 @@
     state.order = state.order.filter((k) => agg.has(k));
     for (const k of agg.keys())
       if (!state.order.includes(k)) state.order.push(k);
-    const before = ui.receiptClip.offsetHeight;
-    const isNew =
-      flashKey &&
-      !ui.rLines.querySelector(`[data-k="${CSS.escape(flashKey)}"]`);
     ui.rLines.innerHTML = state.order.length
       ? ""
       : `<div class="r-empty">— 담은 재료가 없어요 —</div>`;
-    for (const k of state.order) {
-      const line = el("div", "r-line", ui.rLines, {
+    for (const k of state.order)
+      el("div", "r-line", ui.rLines, {
         "data-k": k,
         html: lineHTML(agg.get(k)),
       });
-      if (k === flashKey) line.classList.add("flash");
-    }
-    ui.rLines.style.maxHeight = "560px";
+    const maxL = B.printer.maxLines || 250;
+    ui.rLines.style.maxHeight = px(maxL);
     ui.rLines.style.overflow = "hidden";
     // 최근 줄이 보이도록
-    const over = ui.rLines.scrollHeight - 560;
+    const over = ui.rLines.scrollHeight - maxL;
     ui.rLines.scrollTop = over > 0 ? over : 0;
     ui.rNut.innerHTML = nutritionHTML(nutritionTotals());
-    if (flashKey) {
-      SFX.receipt();
-      const after = ui.receiptClip.scrollHeight;
-      const feed = isNew ? Math.max(after - before, 30) : 0;
-      gsap.fromTo(
-        ui.receipt,
-        { y: -mv(feed || 12) },
-        {
-          y: 0,
-          duration: dur(isNew ? 0.5 : 0.25),
-          ease: "steps(" + (isNew ? 6 : 3) + ")",
-        },
-      );
-    }
+    if (flashKey) SFX.receipt();
   }
 
-  /* ---------- 쓰레기통 뚜껑 ---------- */
+  /* ---------- 쓰레기통 (클래스만 바꿈) ---------- */
   let lidHot = false;
   function lidPeek(on) {
     if (on === lidHot) return;
     lidHot = on;
     ui.trash.classList.toggle("hot", on);
     if (on) SFX.lidOpen();
-    gsap.to(ui.lid, {
-      scale: on ? 1.08 : 1,
-      duration: dur(0.18),
-      ease: "power2.out",
-    });
   }
   function lidSlam() {
     lidHot = false;
     ui.trash.classList.remove("hot");
-    return gsap
-      .timeline()
-      .to(ui.lid, {
-        scale: 0.94,
-        duration: dur(0.12),
-        ease: "power2.out",
-        delay: 0.12,
-        onStart: () => setTimeout(() => SFX.lid(), 60),
-      })
-      .to(ui.lid, { scale: 1, duration: dur(0.3), ease: "elastic.out(1,0.4)" });
+    SFX.lid();
   }
 
   /* ---------- 집기 / 놓기 ---------- */
-  function binCenter(id) {
-    const r = ui.bins[id].getBoundingClientRect();
-    return {
-      x: (r.left + r.width / 2 - OX) / S,
-      y: (r.top + r.height / 2 - OY) / S,
-    };
-  }
-  function bowlLocalToStage(it) {
-    return { x: bowlCenter.x + it.x, y: bowlCenter.y + it.y };
-  }
-
   function startHold(info, pt, pointerId) {
     const ing = ING[info.id];
     const k = B.bowl.size / BOWL_REF;
@@ -874,7 +698,6 @@
     tongsHold(food);
     tongsClose();
     SFX.pick();
-    if (info.source === "bin") hop(ui.bins[info.id]);
     if (info.source === "bowl") info.item.el.classList.add("lifted");
     if (info.source === "plate") {
       const pf = ui.plate.querySelector(".food");
@@ -904,14 +727,12 @@
       tongs.food.innerHTML = "";
       if (h.source === "bowl") {
         const it = h.item;
-        const fromRot = it.rot;
         it.x = local.x;
         it.y = local.y;
         it.z = ++state.z;
         it.rot = clamp(it.rot + rand(-14, 14), -180, 180);
         it.el.classList.remove("lifted");
-        gsap.set(it.el, { x: it.x, y: it.y });
-        dropAnimation(it, fromRot - 12);
+        dropAnimation(it);
       } else {
         addToBowl(h.id, h.cook, local);
         if (h.source === "plate") clearPending();
@@ -929,55 +750,28 @@
   }
   function afterHold() {
     tongs.food.innerHTML = "";
-    gsap.to(tongs.img, { scaleY: 1, duration: dur(0.2), delay: dur(0.16) });
-    if (!finePointer)
-      gsap.delayedCall(dur(0.3), () => {
-        if (!state.hold) tongsShow(false);
-      });
+    gsap.set(tongs.img, { scaleY: 1 });
+    if (!finePointer && !state.hold) tongsShow(false);
   }
   const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
-  async function discardAnim(pt) {
-    const f = tongs.food.firstChild;
-    const c = trashCenter();
-    lidPeek(true);
-    await tongsGlide(c.x, c.y - 30, Math.min(0.25, dist(pt, c) / 1500));
-    tongsOpen();
-    if (f)
-      await gsap.to(f, {
-        y: 40,
-        scale: 0.3,
-        opacity: 0,
-        duration: dur(0.25),
-        ease: "power2.in",
-      });
+  // 버리기 · 되돌리기: 이동 애니메이션 없이 즉시 처리
+  async function discardAnim() {
     tongs.food.innerHTML = "";
     lidSlam();
-    await wait(dur(0.2));
   }
   async function returnAnim(h) {
-    let target;
-    if (h.source === "bin") target = binCenter(h.id);
-    else if (h.source === "bowl") target = bowlLocalToStage(h.item);
-    else target = { x: B.plate.x, y: B.plate.y };
-    await tongsGlide(target.x, target.y, 0.3);
-    tongsOpen();
     if (h.source === "bowl") {
       h.item.el.classList.remove("lifted");
-      dropAnimation(h.item, h.item.rot);
-    }
-    if (h.source === "plate") {
-      const pf = ui.plate.querySelector(".food");
-      if (pf) pf.style.visibility = "visible";
-      SFX.drop();
-    }
-    if (h.source === "bin") {
-      const f = tongs.food.firstChild;
-      if (f) await gsap.to(f, { scale: 0.3, opacity: 0, duration: dur(0.18) });
+      dropAnimation(h.item);
+    } else {
+      if (h.source === "plate") {
+        const pf = ui.plate.querySelector(".food");
+        if (pf) pf.style.visibility = "visible";
+      }
       SFX.drop();
     }
     tongs.food.innerHTML = "";
-    await wait(0.12);
   }
 
   // 키보드: 재료통에서 바로 그릇 빈 자리에 담기
@@ -1002,7 +796,7 @@
   }
 
   /* ---------- 대기 접시(조리 완료 고기) ---------- */
-  function showPending(p, fromRight) {
+  function showPending(p) {
     state.pending = p;
     const ing = ING[p.id];
     ui.plate.querySelectorAll(".food").forEach((n) => n.remove());
@@ -1014,31 +808,12 @@
     );
     ui.plate.appendChild(f);
     ui.plate.style.display = "block";
+    SFX.slide();
     refreshBins();
-    if (fromRight)
-      return gsap.fromTo(
-        ui.plate,
-        { x: mv(760), rotation: 12 },
-        {
-          x: 0,
-          rotation: 0,
-          duration: dur(0.7),
-          ease: "power3.out",
-          onStart: () => SFX.slide(),
-        },
-      );
   }
   function clearPending() {
     state.pending = null;
-    gsap.to(ui.plate, {
-      x: mv(80),
-      opacity: 0,
-      duration: dur(0.3),
-      onComplete: () => {
-        ui.plate.style.display = "none";
-        gsap.set(ui.plate, { x: 0, opacity: 1 });
-      },
-    });
+    ui.plate.style.display = "none";
     refreshBins();
   }
 
@@ -1069,17 +844,8 @@
       return;
     }
     SFX.lid();
-    const els = state.items.map((i) => i.el);
+    state.items.forEach((i) => i.el && i.el.remove());
     state.items = [];
-    gsap.to(els, {
-      y: "+=60",
-      opacity: 0,
-      scale: 0.5,
-      stagger: 0.03,
-      duration: dur(0.3),
-      onComplete: () => els.forEach((e) => e.remove()),
-    });
-    hop(ui.reset);
     refreshReceipt();
     refreshBins();
     defaultMemo();
@@ -1095,7 +861,7 @@
     const sc = SCENES.cook.el;
     el("img", "scene-bg", sc, { alt: "" }).src = isrc(C.images.bgStove);
 
-    // 열기
+    // 열기(고정된 그라데이션 — 매 프레임 바꾸지 않음)
     cookUI.glow = el("div", "wok-glow", sc);
     const gr = K.wokWidth * 0.62;
     place(cookUI.glow, K.burner.x - gr, K.burner.y - gr, gr * 2, gr * 2);
@@ -1136,31 +902,19 @@
     Object.assign(cookUI, { rig, handle, body, grab });
     cookUI.food = el("div", "wok-food", sc);
 
-    // 파티클 캔버스
-    // 휴대폰은 절반 해상도(무대가 축소되어 보여 차이가 없고, 매 프레임 지우고 그리는 픽셀이 1/4)
+    // 김 · 연기 캔버스 — 웍 주변 영역만, 휴대폰은 절반 해상도
     const FXK = finePointer ? 1 : 0.5;
+    const FX = { x: 0, y: K.burner.y - 760, w: W, h: 1100 };
+    cookUI.fxBox = FX;
     cookUI.fx = el("canvas", "", sc, {
       id: "cookFx",
-      width: Math.round(W * FXK),
-      height: Math.round(H * FXK),
+      width: Math.round(FX.w * FXK),
+      height: Math.round(FX.h * FXK),
     });
-    cookUI.fx.style.width = px(W);
-    cookUI.fx.style.height = px(H);
+    place(cookUI.fx, FX.x, FX.y, FX.w, FX.h);
     cookUI.ctx = cookUI.fx.getContext("2d");
     cookUI.ctx.scale(FXK, FXK);
-
-    // 결과 접시
-    cookUI.plate = el("img", "", sc, {
-      alt: "",
-      style: {
-        position: "absolute",
-        filter: "drop-shadow(0 12px 12px rgba(0,0,0,.4))",
-      },
-    });
-    cookUI.plate.src = isrc(C.images.meatPlate);
-    WOK.plate = { x: 300, y: 1000, size: 300 };
-    place(cookUI.plate, WOK.plate.x - 150, WOK.plate.y - 150, 300);
-    sc.insertBefore(cookUI.plate, cookUI.rig); // 접시는 고기 아래에 — 고기가 접시 위로 올라가도록
+    cookUI.ctx.translate(-FX.x, -FX.y);
 
     // 주문서
     el("div", "ticket-rail", sc);
@@ -1197,10 +951,10 @@
 
     // 버튼
     cookUI.done = el("button", "tape-btn green", sc, { text: "조리 완료 ✔" });
-    place(cookUI.done, 1600, 1200);
+    place(cookUI.done, K.doneBtn.x, K.doneBtn.y);
     cookUI.done.addEventListener("click", finishCook);
     cookUI.cancel = el("button", "tape-btn red", sc, { text: "조리 취소" });
-    place(cookUI.cancel, 70, 1230);
+    place(cookUI.cancel, K.cancelBtn.x, K.cancelBtn.y);
     cookUI.cancel.addEventListener("click", cancelCook);
     renderWok({ x: 0, y: 0 }, 0, 0);
   }
@@ -1288,7 +1042,7 @@
   }
   function drawMeatChunk(id, st, seed, w, h) {
     const L = MEAT_LOOK[id] || MEAT_DEFAULT;
-    const R = finePointer ? 1.6 : 1.2; // 해상도 배율(휴대폰은 무대가 축소되어 보이므로 낮춰도 선명함)
+    const R = finePointer ? 1.4 : 0.9; // 해상도 배율(휴대폰은 무대가 축소되어 보이므로 낮춰도 선명함)
     const cv = document.createElement("canvas");
     cv.width = Math.round(w * R);
     cv.height = Math.round(h * R);
@@ -1560,12 +1314,8 @@
     const size = K.pieceSize;
     const ph = size * 0.78;
     const baseSeed = (Math.random() * 1e9) | 0;
-    // 그림자는 모두 고기 아래 한 층에(조각마다 별도 요소, blur 필터 없이 그라데이션)
-    const shadowLayer = el("div", "meat-shadows", cookUI.food);
+    // 그림자 요소는 두지 않음(조각마다 매 프레임 움직이는 레이어가 늘어나 휴대폰에서 무거움)
     for (let i = 0; i < n; i++) {
-      const shadow = el("div", "meat-shadow", shadowLayer, {
-        style: { width: px(size * 0.84), height: px(ph * 0.86) },
-      });
       const states = {};
       for (const st of ["raw", "good", "burnt"])
         states[st] = drawMeatChunk(ing.id, st, baseSeed + i * 7919, size, ph);
@@ -1582,7 +1332,6 @@
       pieces.push({
         el: cv,
         food: f,
-        shadow,
         h: ph,
         p: { x: Math.cos(a) * 80, y: Math.sin(a) * 60 },
         v: { x: 0, y: 0 },
@@ -1609,7 +1358,6 @@
       );
     }
     if (countOf(id) >= ing.maxCount) return maxedFeedback(id);
-    hop(ui.bins[id]);
     SFX.pick();
     tongsShow(false);
     const ck = {
@@ -1638,18 +1386,9 @@
     ["tc1", "tc2", "tc3"].forEach((i) => $("#" + i).classList.remove("on"));
     cookUI.done.disabled = false;
     cookUI.cancel.disabled = false;
-    gsap.set(cookUI.plate, { opacity: 0.0 });
     updateGauge(0);
     renderWok({ x: 0, y: 0 }, 0, 0);
-    moveCamera("cook").then(() => {
-      gsap.fromTo(
-        cookUI.ticket,
-        { rotation: -8, y: -40 },
-        { rotation: 0, y: 0, duration: dur(0.6), ease: "elastic.out(1,0.5)" },
-      );
-      gsap.to(cookUI.plate, { opacity: 1, duration: 0.3 });
-      SFX.sizzleStart();
-    });
+    moveCamera("cook").then(() => SFX.sizzleStart());
     startLoop();
   }
 
@@ -1857,27 +1596,19 @@
       renderPiece(pc);
     }
 
-    // 김 · 기름 · 연기
+    // 김 · 연기(최소한만) — 기름 튐 · 불빛 깜빡임은 생략
     const burnt = ck.progress >= BURNT_MIN;
     const cx = K.burner.x + ck.O.x,
       cy = K.burner.y + ck.O.y;
-    const steamRate = (RM ? 2 : 6) + ck.energy * 14 + (burnt ? 20 : 0);
+    const steamRate = 2 + ck.energy * 4;
     if (Math.random() < steamRate * dt)
-      spawn("steam", cx + rand(-150, 150), cy + rand(-120, 120), burnt);
-    if (!RM && ck.energy > 0.15 && Math.random() < ck.energy * 30 * dt)
-      spawn("oil", cx + rand(-200, 200), cy + rand(-160, 160));
-    if (burnt && Math.random() < (RM ? 4 : 14) * dt)
-      spawn("smoke", cx + rand(-120, 120), cy + rand(-80, 80));
-    cookUI.glow.style.opacity =
-      0.55 + Math.sin(performance.now() / 160) * 0.08 + ck.energy * 0.3;
+      spawn("steam", cx + rand(-140, 140), cy + rand(-110, 110), burnt);
+    if (burnt && Math.random() < 5 * dt)
+      spawn("smoke", cx + rand(-110, 110), cy + rand(-70, 70));
   }
   function renderPiece(pc) {
     const s = 1 + pc.z / 700;
     pc.el.style.transform = `translate(${pc.p.x}px, ${pc.p.y - pc.z}px) translate(-50%, -50%) rotate(${pc.rot}deg) scale(${s})`;
-    // 그림자: 바닥에 남고, 높이 뜰수록 작고 옅어짐 (transform · opacity 만 바꿔 다시 그리기 없음)
-    const ss = s * (1 - Math.min(0.5, pc.z / 900));
-    pc.shadow.style.transform = `translate(${pc.p.x + pc.z * 0.15}px, ${pc.p.y - pc.z * 0.05 + pc.h * 0.07}px) translate(-50%, -50%) rotate(${pc.rot}deg) scale(${ss})`;
-    pc.shadow.style.opacity = String(1 - Math.min(0.7, pc.z / 600));
   }
   function onProgress(ck) {
     const p = ck.progress;
@@ -1889,11 +1620,6 @@
       $("#tc2").classList.add("on");
       $("#tWarn").textContent = "딱 좋아요! 지금 완료해도 돼요";
       $("#tWarn").style.color = "var(--green-2)";
-      gsap.fromTo(
-        cookUI.lamp,
-        { scale: 1.8 },
-        { scale: 1, duration: 0.5, ease: "back.out(3)" },
-      );
     }
     if (!ck.reachedBurnt && p >= BURNT_MIN) {
       ck.reachedBurnt = true;
@@ -1901,23 +1627,12 @@
       $("#tc2").classList.remove("on");
       $("#tWarn").textContent = "고기가 탔어요!";
       $("#tWarn").style.color = "var(--warn)";
-      gsap.to(cookUI.ticket, {
-        keyframes: [
-          { rotation: -mv(4) },
-          { rotation: mv(4) },
-          { rotation: -mv(3) },
-          { rotation: mv(2) },
-          { rotation: 0 },
-        ],
-        duration: 0.5,
-        repeat: RM ? 0 : 3,
-        repeatDelay: 0.6,
-      });
+      wiggle(cookUI.ticket, 1.2);
     }
   }
 
   function spawn(type, x, y, dark) {
-    if (particles.length > 160) return;
+    if (particles.length > 24) return;
     if (type === "steam")
       particles.push({
         type,
@@ -1930,7 +1645,7 @@
         max: rand(1.6, 2.6),
         dark,
       });
-    else if (type === "smoke")
+    else
       particles.push({
         type,
         x,
@@ -1940,17 +1655,6 @@
         r: rand(40, 80),
         life: 0,
         max: rand(2.2, 3.4),
-      });
-    else
-      particles.push({
-        type,
-        x,
-        y,
-        vx: rand(-260, 260),
-        vy: rand(-520, -240),
-        r: rand(2, 4.5),
-        life: 0,
-        max: rand(0.35, 0.6),
       });
   }
   function stepParticles(dt) {
@@ -1965,15 +1669,7 @@
         continue;
       }
       const k = p.life / p.max;
-      if (p.type === "oil") {
-        p.vy += 1500 * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        g.fillStyle = `rgba(255, 214, 120, ${1 - k})`;
-        g.beginPath();
-        g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        g.fill();
-      } else {
+      {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const r = p.r * (1 + k * 1.8);
@@ -2019,57 +1715,20 @@
     $("#tWarn").style.color =
       cook.state === "good" ? "var(--green-2)" : "var(--warn)";
     gsap.killTweensOf(cookUI.ticket);
-    gsap.fromTo(
-      cookUI.ticket,
-      { scale: 1.06 },
-      { scale: 1, rotation: 0, duration: 0.4, ease: "back.out(3)" },
-    );
+    gsap.set(cookUI.ticket, { rotation: 0 });
     SFX.cookDone();
     SFX.sizzleStop();
-    // 고기를 접시로
-    ck.T = { x: 0, y: 0 };
-    const tx = WOK.plate.x - K.burner.x - ck.O.x,
-      ty = WOK.plate.y - K.burner.y - ck.O.y;
-    await Promise.all(
-      ck.pieces.map(
-        (pc, i) =>
-          new Promise((res) => {
-            gsap
-              .timeline({ delay: i * 0.06, onComplete: res })
-              .to(
-                pc.p,
-                {
-                  x: tx + rand(-50, 50),
-                  y: ty + rand(-40, 40),
-                  duration: dur(0.55),
-                  ease: "power1.inOut",
-                },
-                0,
-              )
-              .to(
-                pc,
-                {
-                  keyframes: [
-                    { z: mv(260), duration: dur(0.28), ease: "power2.out" },
-                    { z: 0, duration: dur(0.27), ease: "power2.in" },
-                  ],
-                  rot: pc.rot + rand(-180, 180),
-                },
-                0,
-              );
-          }),
-      ),
-    );
-    SFX.drop();
-    await wait(dur(0.35));
+    // 결과 문구를 잠깐 보여준 뒤 바로 제조대로
+    state.busy = true;
+    await wait(0.45);
     state.cooking = null;
     await moveCamera("build");
     cookUI.food.innerHTML = "";
-    await showPending({ id: ck.id, cook }, true);
+    particles.length = 0;
+    showPending({ id: ck.id, cook });
     // 집게로 고기를 든 상태로 복귀
     tongsShow(true);
-    tongsTo(B.plate.x + 160, B.plate.y - 260);
-    await tongsGlide(B.plate.x, B.plate.y, 0.3);
+    tongsTo(B.plate.x, B.plate.y);
     startHold(
       { source: "plate", id: ck.id, cook },
       { x: B.plate.x, y: B.plate.y },
@@ -2093,6 +1752,7 @@
     state.cooking = null;
     await moveCamera("build");
     cookUI.food.innerHTML = "";
+    particles.length = 0;
     if (finePointer) tongsShow(true);
     setMemo(ui.memo, "조리를 취소했어요", "포케는 그대로 있어요");
   }
@@ -2108,53 +1768,54 @@
     el("img", "", wall, { alt: "" }).src = isrc(C.images.logo);
     el("span", "", wall, { text: "PICK UP" });
 
+    // 선반 여러 줄(perRow 개씩, 줄마다 가운데 정렬)
     const sh = C.sides.shelf;
-    const shelf = el("div", "shelf", sc);
-    place(shelf, sh.x, sh.y, sh.width, sh.height);
-    el("div", "shelf-board", shelf);
+    const per = sh.perRow || window.SIDES.length;
+    const slot = sh.width / per;
+    const rows = Math.ceil(window.SIDES.length / per);
+    const shelves = [];
+    for (let r = 0; r < rows; r++) {
+      const shelf = el("div", "shelf", sc);
+      place(shelf, sh.x, sh.y + r * (sh.rowHeight + sh.rowGap), sh.width, sh.rowHeight);
+      el("div", "shelf-board", shelf);
+      shelves.push(shelf);
+    }
     sideUI.items = {};
-    const n = window.SIDES.length;
-    const slot = sh.width / n;
     window.SIDES.forEach((s, i) => {
+      const row = Math.floor(i / per),
+        col = i % per;
+      const inRow = Math.min(per, window.SIDES.length - row * per);
       const r = iratio(s.image);
-      let h = (s.shot === "front" ? 330 : 250) * (s.scale || 1);
+      let h = (s.shot === "front" ? 320 : 240) * (s.scale || 1);
       let w = h / r;
-      if (w > slot - 60) {
-        w = slot - 60;
+      if (w > slot - 50) {
+        w = slot - 50;
         h = w * r;
       }
-      const b = el("button", "side-item", shelf, {
+      const b = el("button", "side-item", shelves[row], {
         "aria-label": s.name,
         "aria-pressed": "false",
       });
-      b.style.left = px(slot * i + (slot - w) / 2);
+      const x0 = ((per - inRow) * slot) / 2;
+      b.style.left = px(x0 + slot * col + (slot - w) / 2);
       b.style.width = px(w);
       b.style.height = px(h);
       b.style.bottom = px(s.shot === "front" ? 34 : 60);
       el("img", "", b, { alt: "" }).src = isrc(s.image);
       el("span", "tape", b, { text: s.name });
       b.addEventListener("click", () => toggleSide(s.id));
-      if (finePointer) {
-        b.addEventListener("pointerenter", () =>
-          gsap.to(b, { y: -mv(10), duration: 0.2 }),
-        );
-        b.addEventListener("pointerleave", () =>
-          gsap.to(b, { y: 0, duration: 0.25 }),
-        );
-      }
       sideUI.items[s.id] = b;
     });
 
-    const tr = C.sides.tray;
-    sideUI.tray = makeTray(sc, tr);
-    sideUI.memo = makeMemo(sc, { x: 1730, y: 690, width: 300 });
+    sideUI.tray = makeTray(sc, C.sides.tray);
+    sideUI.memo = makeMemo(sc, C.sides.memo);
     sideUI.memo.style.fontSize = "36px";
     setMemo(sideUI.memo, "사이드를 골라 트레이에 올려요", "없어도 괜찮아요");
     sideUI.prev = el("button", "tape-btn", sc, { text: "← 재료 수정" });
-    place(sideUI.prev, 40, 1240);
+    place(sideUI.prev, C.sides.prevBtn.x, C.sides.prevBtn.y);
     sideUI.prev.addEventListener("click", backToBuild);
     sideUI.next = el("button", "tape-btn green", sc, { text: "서빙하기 →" });
-    place(sideUI.next, 1730, 1230);
+    place(sideUI.next, C.sides.nextBtn.x, C.sides.nextBtn.y);
     sideUI.next.addEventListener("click", goResult);
   }
 
@@ -2275,38 +1936,27 @@
     return out;
   }
 
-  function renderTray(tray, animateFrom) {
+  // freshPoke: 포케 그림을 다시 그려야 할 때만 true(그릇 내용이 바뀌었을 때)
+  function renderTray(tray, freshPoke) {
     const L = layoutTray(tray.w, tray.h, state.sides);
-    // 포케
+    // 포케 — 캔버스는 한 번 그린 것을 재사용하고 위치 · 크기만 바꿈
     let pk = tray.nodes.poke;
     if (!pk) {
       pk = el("div", "t-poke", tray.items);
       tray.nodes.poke = pk;
-      place(pk, L.poke.x, L.poke.y, L.poke.d, L.poke.d);
+      freshPoke = true;
     }
-    const pc = pokeCanvas(Math.round(L.poke.d * 1.2));
-    pk.innerHTML = "";
-    pk.appendChild(pc);
-    gsap.to(pk, {
-      left: L.poke.x,
-      top: L.poke.y,
-      width: L.poke.d,
-      height: L.poke.d,
-      duration: dur(0.4),
-      ease: "power2.out",
-    });
+    if (freshPoke || !pk.firstChild) {
+      pk.innerHTML = "";
+      pk.appendChild(pokeCanvas(Math.round(L.poke.d * 1.1)));
+    }
+    place(pk, L.poke.x, L.poke.y, L.poke.d, L.poke.d);
     // 사이드
     const keep = new Set(L.items.map((i) => i.id));
     for (const id in tray.nodes) {
       if (id === "poke" || keep.has(id)) continue;
-      const n = tray.nodes[id];
+      tray.nodes[id].remove();
       delete tray.nodes[id];
-      gsap.to(n, {
-        opacity: 0,
-        scale: 0.6,
-        duration: dur(0.25),
-        onComplete: () => n.remove(),
-      });
     }
     for (const it of L.items) {
       let n = tray.nodes[it.id];
@@ -2317,30 +1967,8 @@
         el("img", "", n, { alt: "" }).src = isrc(trayImg(SIDE[it.id]));
         n.addEventListener("click", () => toggleSide(it.id));
         tray.nodes[it.id] = n;
-        place(n, it.x, it.y, it.w, it.h);
-        if (animateFrom && animateFrom.id === it.id) {
-          const tr = tray.el.getBoundingClientRect();
-          const fx = (animateFrom.rect.left - tr.left) / S,
-            fy = (animateFrom.rect.top - tr.top) / S;
-          gsap.from(n, {
-            x: fx - it.x,
-            y: fy - it.y,
-            scale: animateFrom.rect.width / S / it.w,
-            duration: dur(0.6),
-            ease: "power3.inOut",
-            onComplete: () => SFX.place(),
-          });
-        }
-      } else {
-        gsap.to(n, {
-          left: it.x,
-          top: it.y,
-          width: it.w,
-          height: it.h,
-          duration: dur(0.4),
-          ease: "power2.out",
-        });
       }
+      place(n, it.x, it.y, it.w, it.h);
     }
   }
 
@@ -2358,11 +1986,8 @@
       state.sides.push(id);
       b.classList.add("taken");
       b.setAttribute("aria-pressed", "true");
-      SFX.pick();
-      renderTray(sideUI.tray, {
-        id,
-        rect: b.querySelector("img").getBoundingClientRect(),
-      });
+      SFX.place();
+      renderTray(sideUI.tray);
     }
     setMemo(
       sideUI.memo,
@@ -2397,22 +2022,8 @@
     state.busy = true;
     tongsShow(false);
     SFX.complete();
-    // 클로슈가 그릇을 덮었다가 픽업대로
-    const r = ui.complete.getBoundingClientRect();
-    const cw = r.width / S;
-    const tl = gsap.timeline();
-    tl.to(ui.complete, {
-      x: B.bowl.x - B.complete.x,
-      y: B.bowl.y - B.complete.y - 40,
-      scale: (B.bowl.size * 0.9) / cw,
-      duration: dur(0.55),
-      ease: "power2.inOut",
-    }).to(ui.complete, { y: "+=40", duration: dur(0.15), ease: "power2.in" });
-    await tl;
-    renderTray(sideUI.tray);
+    renderTray(sideUI.tray, true); // 그릇 내용이 바뀌었을 수 있으니 포케를 새로 그림
     await moveCamera("side");
-    gsap.set(ui.complete, { x: 0, y: 0, scale: 1 });
-    gsap.from(sideUI.tray.el, { y: mv(60), opacity: 0, duration: dur(0.5) });
   }
 
   function backToBuild() {
@@ -2439,28 +2050,33 @@
     place(rw, rr.x, rr.y, rr.width);
     resUI.receiptWrap = rw;
     const btns = el("div", "result-btns", sc);
-    const defs = [
-      ["save", C.images.btnSave, "이미지 저장하기", saveImage],
-      ["share", C.images.btnShare, "포케 자랑하기", sharePoke],
-      ["restart", C.images.btnRestart, "다시 만들기", restart],
-      ["honor", C.images.btnHonor, "명예의 포케 전당", openHonor],
-    ];
-    // 4개 버튼 세로 길이를 동일하게: 높이 고정, 폭은 각 이미지 비율대로
+    const defs = {
+      save: [C.images.btnSave, "이미지 저장하기", saveImage],
+      share: [C.images.btnShare, "포케 자랑하기", sharePoke],
+      restart: [C.images.btnRestart, "다시 만들기", restart],
+      honor: [C.images.btnHonor, "명예의 포케 전당", openHonor],
+    };
+    // 4개 버튼 세로 길이를 동일하게: 높이 고정, 폭은 각 이미지 비율대로. 줄마다 가운데 정렬
     const RB = C.result.buttons;
-    let bx = RB.x;
     resUI.btns = {};
-    for (const [k, img, label, fn] of defs) {
-      const b = el("button", "img-btn", btns, { "aria-label": label });
-      const w = RB.height / iratio(img);
-      place(b, bx, RB.y, w, RB.height);
-      bx += w + RB.gap;
-      el("img", "", b, { alt: "" }).src = isrc(img);
-      b.addEventListener("click", () => {
-        SFX.click();
-        fn();
+    RB.rows.forEach((row, ri) => {
+      const ws = row.map((k) => RB.height / iratio(defs[k][0]));
+      const total = ws.reduce((a, b) => a + b, 0) + RB.gap * (row.length - 1);
+      let bx = (W - total) / 2;
+      const by = RB.y + ri * (RB.height + RB.rowGap);
+      row.forEach((k, i) => {
+        const [img, label, fn] = defs[k];
+        const b = el("button", "img-btn", btns, { "aria-label": label });
+        place(b, bx, by, ws[i], RB.height);
+        bx += ws[i] + RB.gap;
+        el("img", "", b, { alt: "" }).src = isrc(img);
+        b.addEventListener("click", () => {
+          SFX.click();
+          fn();
+        });
+        resUI.btns[k] = b;
       });
-      resUI.btns[k] = b;
-    }
+    });
   }
 
   function resultReceiptHTML() {
@@ -2505,77 +2121,31 @@
     resUI.tray.nodes = {};
     resUI.receiptWrap.innerHTML = "";
     const clip = el("div", "receipt-clip", resUI.receiptWrap, {
-      style: { margin: "0", maxHeight: "1280px" },
+      style: {
+        margin: "0",
+        maxHeight: px(C.result.receipt.maxHeight),
+        overflowY: "auto",
+        touchAction: "pan-y",
+      },
     });
-    const rc = el("div", "receipt", clip, { html: resultReceiptHTML() });
-    gsap.set([resUI.tray.el, resUI.title, ...Object.values(resUI.btns)], {
-      clearProps: "transform,opacity",
-    });
-    gsap.set(resUI.tray.el, { x: -1600 });
-    gsap.set(resUI.title, { y: -300 });
-    gsap.set(clip, { height: 0 });
-    gsap.set(Object.values(resUI.btns), { opacity: 0, y: 40 });
-    await moveCamera("result");
-    state.busy = true;
-    SFX.slide();
-    await gsap.to(resUI.tray.el, {
-      x: 0,
-      duration: dur(0.9),
-      ease: "power3.out",
-    });
+    el("div", "receipt", clip, { html: resultReceiptHTML() });
+    // 트레이 구성(애니메이션 없이 한 번에)
     const L = layoutTray(resUI.tray.w, resUI.tray.h, state.sides);
     const pk = el("div", "t-poke", resUI.tray.items);
     place(pk, L.poke.x, L.poke.y, L.poke.d, L.poke.d);
-    pk.appendChild(pokeCanvas(Math.round(L.poke.d * 1.2)));
+    // 사이드 화면 트레이에서 그린 포케 캔버스를 그대로 옮겨 씀(같은 그림을 다시 그리지 않음)
+    const sidePk = sideUI.tray.nodes.poke;
+    const cv = sidePk && sidePk.firstChild;
+    pk.appendChild(cv || pokeCanvas(Math.round(L.poke.d * 1.1)));
     resUI.tray.nodes.poke = pk;
-    await gsap.from(pk, {
-      y: -mv(140),
-      scale: 1.12,
-      opacity: 0,
-      duration: dur(0.45),
-      ease: "power2.in",
-      onComplete: () => SFX.drop(),
-    });
     for (const it of L.items) {
       const n = el("div", `t-side t-${it.shot}`, resUI.tray.items);
       el("img", "", n, { alt: "" }).src = isrc(trayImg(SIDE[it.id]));
       place(n, it.x, it.y, it.w, it.h);
       resUI.tray.nodes[it.id] = n;
-      await gsap.from(n, {
-        y: -mv(120),
-        opacity: 0,
-        duration: dur(0.32),
-        ease: "power2.in",
-        onComplete: () => SFX.place(),
-      });
     }
-    gsap.to(resUI.title, {
-      y: 0,
-      rotation: -2,
-      duration: dur(0.6),
-      ease: "back.out(1.6)",
-    });
-    SFX.receipt();
-    gsap.to(clip, {
-      height: () => Math.min(rc.scrollHeight + 20, 1280),
-      duration: dur(1.2),
-      ease: "steps(14)",
-      onComplete: () => {
-        clip.style.height = "auto";
-        clip.style.overflowY = "auto";
-        clip.style.touchAction = "pan-y";
-      },
-    });
-    await wait(dur(0.6));
-    gsap.to(Object.values(resUI.btns), {
-      opacity: 1,
-      y: 0,
-      stagger: 0.08,
-      duration: dur(0.35),
-      ease: "back.out(2)",
-    });
+    await moveCamera("result");
     SFX.fanfare();
-    state.busy = false;
   }
 
   /* ============================================================
@@ -2988,11 +2558,6 @@
     board.classList.add("open");
     board.setAttribute("aria-hidden", "false");
     $(".cork-title").src = isrc(C.images.btnHonor);
-    gsap.fromTo(
-      ".cork",
-      { y: -H },
-      { y: 0, duration: dur(0.6), ease: "power3.out" },
-    );
     const grid = $("#honorGrid");
     grid.innerHTML = "";
     const list = await findHonor();
@@ -3001,33 +2566,22 @@
       const p = el("div", "polaroid", grid, {
         style: { transform: `rotate(${((i * 37) % 7) - 3}deg)` },
       });
-      // 첫 화면(앞 8장)은 바로 받기 시작, 그 아래는 스크롤할 때. 받는 대로 회색 칸에 하나씩 나타남
+      // 첫 화면(앞 4장)은 바로 받기 시작, 그 아래는 스크롤할 때. 받는 대로 회색 칸에 하나씩 나타남
       const im = el("img", "", p, {
         alt: `명예의 포케 ${list.length - i}`,
-        loading: i < 8 ? "eager" : "lazy",
+        loading: i < 4 ? "eager" : "lazy",
         decoding: "async",
       });
       im.src = encodeURI(u);
       el("span", "", p, { text: `No.${list.length - i}` });
     });
-    gsap.from(grid.children, {
-      y: -30,
-      opacity: 0,
-      stagger: 0.05,
-      duration: dur(0.3),
-    });
   }
   function closeHonor() {
     const board = $("#honorBoard");
-    gsap.to(".cork", {
-      y: -H,
-      duration: dur(0.45),
-      ease: "power2.in",
-      onComplete: () => {
-        board.classList.remove("open");
-        board.setAttribute("aria-hidden", "true");
-      },
-    });
+    board.classList.remove("open");
+    board.setAttribute("aria-hidden", "true");
+    // 닫으면 사진을 비워 디코딩된 이미지 메모리를 돌려줌
+    $("#honorGrid").innerHTML = "";
   }
   $("#honorClose").addEventListener("click", closeHonor);
 
@@ -3074,14 +2628,9 @@
     if (h && h.mode === "click") {
       e.preventDefault();
       swallowClick();
-      if (!finePointer || e.pointerType !== "mouse") {
-        // 터치: 집게가 눌린 자리로 이동한 뒤 놓기
-        state.busy = true;
-        tongsGlide(pt.x, pt.y, 0.22).then(() => {
-          state.busy = false;
-          resolveHold(pt);
-        });
-      } else resolveHold(pt);
+      // 터치: 집게를 눌린 자리로 옮기고 바로 놓기
+      tongsTo(pt.x, pt.y);
+      resolveHold(pt);
       return;
     }
     const bin = e.target.closest(".bin");
@@ -3121,10 +2670,6 @@
       try {
         stage.setPointerCapture(e.pointerId);
       } catch (_) {}
-      gsap.to(cookUI.handle, {
-        filter: "brightness(1.15) drop-shadow(0 18px 14px rgba(0,0,0,.5))",
-        duration: 0.15,
-      });
     } else if (dist(pt, K.burner) < WOK.R) {
       $("#tWarn").textContent = "손잡이를 잡고 흔들어 주세요!";
       $("#tWarn").style.color = "var(--warn)";
@@ -3180,10 +2725,6 @@
       }
     } else if (state.scene === "cook" && state.cooking && state.cooking.drag) {
       state.cooking.drag = null;
-      gsap.to(cookUI.handle, {
-        filter: "drop-shadow(0 18px 14px rgba(0,0,0,.5))",
-        duration: 0.2,
-      });
     }
   }
   let swallow = false;
@@ -3246,18 +2787,6 @@
       t = state.sides.length ? sideUI.next : sideUI.items[window.SIDES[0].id];
     else if (state.scene === "result") t = resUI.btns.save;
     if (t === cookUI.grab) {
-      gsap.fromTo(
-        cookUI.handle,
-        { rotation: 0 },
-        {
-          keyframes: [
-            { rotation: -mv(4) },
-            { rotation: mv(4) },
-            { rotation: 0 },
-          ],
-          duration: 0.5,
-        },
-      );
       if (state.cooking && !state.cooking.moved) {
         $("#tWarn").textContent = "손잡이를 잡고 좌우로 흔들어요";
         $("#tWarn").style.color = "#555";
@@ -3267,76 +2796,20 @@
 
   /* ---------- 첫 화면 등장 ---------- */
   function intro() {
-    // 등장 연출 중에도 조작 가능(입력을 막지 않음)
+    // 등장 연출 없이 바로 시작
     state.busy = false;
-    const bins = Object.values(ui.bins);
-    const tl = gsap.timeline({
-      onComplete: () => {
-        if (!state.hold && !state.items.length) defaultMemo();
-      },
-    });
     defaultMemo();
-    tl.from(ui.station, {
-      x: -mv(120),
-      opacity: 0,
-      duration: dur(0.5),
-      ease: "power3.out",
-    })
-      .from(
-        bins,
-        {
-          y: -mv(40),
-          opacity: 0,
-          stagger: { each: RM ? 0 : 0.025 },
-          duration: dur(0.35),
-          ease: "back.out(2)",
-        },
-        "-=0.2",
-      )
-      .from(
-        ui.bowl,
-        {
-          y: -mv(90),
-          scale: 0.85,
-          opacity: 0,
-          duration: dur(0.55),
-          ease: "back.out(1.4)",
-          onComplete: () => SFX.drop(),
-        },
-        "-=0.35",
-      )
-      .from(
-        ui.memo,
-        {
-          y: -mv(160),
-          rotation: -8,
-          duration: dur(0.5),
-          ease: "back.out(1.6)",
-        },
-        "-=0.2",
-      )
-      .from(
-        [ui.trash, ui.complete, ui.reset],
-        {
-          y: mv(120),
-          opacity: 0,
-          stagger: 0.08,
-          duration: dur(0.45),
-          ease: "power3.out",
-        },
-        "-=0.3",
-      )
-      .from(
-        ui.receipt.parentNode.parentNode,
-        { x: mv(200), opacity: 0, duration: dur(0.45), ease: "power3.out" },
-        "-=0.4",
-      );
   }
 
   /* ---------- 시작 ---------- */
   async function boot() {
     const loading = el("div", "memo", stage, {
-      style: { left: "724px", top: "560px", width: "600px", zIndex: 99 },
+      style: {
+        left: px((W - 600) / 2),
+        top: px(H / 2 - 80),
+        width: "600px",
+        zIndex: 99,
+      },
     });
     loading.innerHTML = `<span class="m-main">주방 준비 중…</span><small class="m-sub">0%</small>`;
     await preloadAll((p) => {
@@ -3348,7 +2821,6 @@
     buildCook();
     buildSide();
     buildResult();
-    setBackdrop("build");
     refreshReceipt();
     refreshBins();
     if (MISSING.length) console.info("교체가 필요한 리소스:", MISSING);

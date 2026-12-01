@@ -2,11 +2,11 @@
  * ============================================================
  *  영칼로리포케 주방 체험 — 설정 파일
  *  이미지 경로 · 좌표 · 크기 · 회전값 · 조리 밸런스를 이곳에서 수정합니다.
- *  좌표는 모두 2048 × 1360 무대 기준(px)입니다.
+ *  좌표는 모두 1080 × 1920 세로(모바일) 무대 기준(px)입니다.
  * ============================================================
  */
 window.CONFIG = {
-  stage: { width: 2048, height: 1360 },
+  stage: { width: 1080, height: 1920 },
 
   /* ---------- 이미지 경로 ----------
    * null 로 두면 임시 그래픽(CSS/Canvas)으로 대체됩니다.
@@ -32,31 +32,34 @@ window.CONFIG = {
   },
 
   /* ---------- 포케 제조 화면 ---------- */
+  // 세로 배치: 위 = 안내 메모 · 영수증 / 가운데 = 그릇 · 고기 접시 / 아래 = 식재료 스테이션 / 맨 아래 = 비우기 · 쓰레기통 · 완성
   build: {
-    station: { x: 26, y: 22, width: 740, binSize: 124, gap: 10, cols: 5 },
-    bowl: { x: 1188, y: 676, size: 820, dropRadius: 0.39, placeRadius: 0.33 },
-    memo: { x: 905, y: 14, width: 560 },
-    printer: { x: 1618, y: 16, width: 400, maxPaper: 930 },
-    plate: { x: 1468, y: 1140, size: 230 },
-    trash: { x: 330, y: 1205, size: 220 },   // 다시 하기 버튼 오른쪽
-    complete: { x: 1910, y: 1130, width: 210 },
-    reset: { x: 64, y: 1100, width: 128 },
-    tongs: { width: 330, tipX: 0.1, tipY: 0.8, hingeX: 0.96, hingeY: 0.08, angle: -18 },
-    dropBounce: 26,          // 떨어질 때 튕김 높이
+    // cols: 카테고리별 한 줄 칸 수(탄수화물 · 단백질은 한 줄에 나란히, 야채 · 토핑은 아래 줄)
+    station: { x: 32, y: 1000, width: 1016, binSize: 108, gap: 8, cols: { base: 2, protein: 6, veggie: 8 } },
+    bowl: { x: 340, y: 560, size: 640, dropRadius: 0.39, placeRadius: 0.33 },
+    memo: { x: 28, y: 22, width: 600 },
+    printer: { x: 664, y: 14, width: 400, maxLines: 250 },
+    plate: { x: 850, y: 860, size: 220 },
+    trash: { x: 270, y: 1790, size: 190 },   // 다시 하기 버튼 오른쪽
+    complete: { x: 920, y: 1785, width: 210 },
+    reset: { x: 40, y: 1690, width: 118 },
+    tongs: { width: 300, tipX: 0.1, tipY: 0.8, hingeX: 0.96, hingeY: 0.08, angle: -18 },
     dropRotateRange: 28,     // 담을 때 회전 변화 폭(±deg)
   },
 
   /* ---------- 조리 화면 ---------- */
   cook: {
-    burner: { x: 1022, y: 652 },
-    wokWidth: 720,           // 웍 몸통 표시 폭
+    burner: { x: 540, y: 920 }, // 배경(stove.jpg)의 화구 위치에 맞춤
+    wokWidth: 660,           // 웍 몸통 표시 폭
     wokBaseAngle: -40,       // 손잡이 방향(deg)
     wokTravel: 110,          // 웍이 흔들릴 수 있는 최대 거리(px)
     innerRadius: 0.39,       // 고기가 움직일 수 있는 웍 내부 반경(웍 폭 대비)
-    pieces: 7,               // 웍 안 고기 조각 수
-    pieceSize: 150,
-    gauge: { x: 1726, y: 120, height: 900 },
-    ticket: { x: 60, y: 52 },
+    pieces: 6,               // 웍 안 고기 조각 수
+    pieceSize: 140,
+    gauge: { x: 810, y: 70, height: 520 },
+    ticket: { x: 40, y: 52 },
+    doneBtn: { x: 690, y: 1760 },
+    cancelBtn: { x: 40, y: 1775 },
     // 진행률 계산
     rawMax: 35,              // 0~35 덜 익음
     burntMin: 90,            // 90~100 바삭함(탄 상태)
@@ -72,14 +75,19 @@ window.CONFIG = {
   trayInset: 0.028,          // 트레이 테두리 두께(트레이 폭 대비)
 
   sides: {
-    shelf: { x: 120, y: 150, width: 1808, height: 470 },
+    // 선반 2줄(perRow 개씩)
+    shelf: { x: 40, y: 140, width: 1000, rowHeight: 390, rowGap: 60, perRow: 3 },
     // 트레이는 용지 비율에 맞춰 아래 영역 안에서 가장 크게, 가운데 정렬됩니다(결과 화면과 같은 비율)
-    tray: { x: 300, y: 640, width: 1448, height: 640 },
+    tray: { x: 40, y: 1020, width: 1000, height: 670 },
+    memo: { x: 300, y: 1712, width: 480 },
+    prevBtn: { x: 30, y: 1790 },
+    nextBtn: { x: 770, y: 1780 },
   },
   result: {
-    tray: { x: 140, y: 220, width: 1240, height: 880 },
-    receipt: { x: 1452, y: 40, width: 500 },
-    buttons: { x: 130, y: 1150, height: 76, gap: 20 }, // 하단 버튼 4개(높이 동일)
+    tray: { x: 40, y: 240, width: 1000, height: 720 },
+    // 하단 버튼 4개(높이 동일) — 줄마다 가운데 정렬
+    buttons: { y: 985, height: 100, gap: 20, rowGap: 22, rows: [["save", "share"], ["restart", "honor"]] },
+    receipt: { x: 140, y: 1235, width: 800, maxHeight: 585 }, // 아래 소리 스위치와 겹치지 않게
   },
 
   /* ---------- 저장 이미지 ---------- */
