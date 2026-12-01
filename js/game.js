@@ -952,6 +952,11 @@
     // 버튼
     cookUI.done = el("button", "tape-btn green", sc, { text: "조리 완료 ✔" });
     place(cookUI.done, K.doneBtn.x, K.doneBtn.y);
+    if (K.doneBtn.right != null) {
+      // 글자 폭과 상관없이 오른쪽 끝에 맞춤
+      cookUI.done.style.left = "auto";
+      cookUI.done.style.right = px(K.doneBtn.right);
+    }
     cookUI.done.addEventListener("click", finishCook);
     cookUI.cancel = el("button", "tape-btn red", sc, { text: "조리 취소" });
     place(cookUI.cancel, K.cancelBtn.x, K.cancelBtn.y);

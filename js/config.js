@@ -58,8 +58,8 @@ window.CONFIG = {
     pieceSize: 140,
     gauge: { x: 810, y: 70, height: 520 },
     ticket: { x: 40, y: 52 },
-    doneBtn: { x: 690, y: 1760 },
-    cancelBtn: { x: 40, y: 1775 },
+    doneBtn: { right: 40, y: 1765 }, // 오른쪽 끝에서 40px — 조리 취소와 좌우 대칭, 같은 높이
+    cancelBtn: { x: 40, y: 1765 },
     // 진행률 계산
     rawMax: 35,              // 0~35 덜 익음
     burntMin: 90,            // 90~100 바삭함(탄 상태)
