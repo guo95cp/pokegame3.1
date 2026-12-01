@@ -8,7 +8,7 @@ HTML · CSS · Vanilla JS · GSAP · Canvas API · Web Audio API로 만들었고
 - **로컬 실행**: 폴더에서 `python -m http.server 8765` → `http://localhost:8765`
   (index.html을 더블클릭해 `file://`로 열면 브라우저 보안 때문에 이미지 저장이 막힐 수 있으니 서버로 여세요.)
 - **GitHub Pages**: 이 폴더 내용을 저장소 루트에 올리고 Settings → Pages → `main` / root 로 지정하면 끝입니다.
-- 외부 의존: GSAP 3.12.5 (cdnjs), Google Fonts(Nanum Pen Script, Nanum Gothic Coding). 본문 글꼴 Paperlogy는 `fonts/`에 포함.
+- 외부 의존: GSAP 3.12.5 (cdnjs), 글꼴은 모두 Paperlogy(`fonts/`에 포함, 굵기 100~900).
 
 ## 폴더 구조
 

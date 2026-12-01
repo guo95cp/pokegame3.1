@@ -62,7 +62,7 @@
     g.lineWidth = 4;
     g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = "#555";
-    g.font = "bold 26px sans-serif";
+    g.font = "700 26px Paperlogy, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(label || "이미지 준비 중", w / 2, h / 2);
@@ -199,7 +199,7 @@
     BURNT_MIN = C.cook.burntMin;
   const doneState = (p) =>
     p < RAW_MAX ? "raw" : p < BURNT_MIN ? "good" : "burnt";
-  const DONE_LABEL = { raw: "더 익혀요!", good: "좋아요!", burnt: "탔어요!" };
+  const DONE_LABEL = { raw: "익혀요!", good: "좋아요!", burnt: "탔어요!" };
   function doneWeights(p) {
     const raw = 1 - smooth(RAW_MAX * 0.5, RAW_MAX + 10, p);
     const burnt = smooth(BURNT_MIN - 8, 100, p);
@@ -935,7 +935,7 @@
       <div class="gauge-zones">
         <div class="gauge-zone burnt" style="top:0;height:${100 - BURNT_MIN}%">탔어요!</div>
         <div class="gauge-zone good" style="top:${100 - BURNT_MIN}%;height:${BURNT_MIN - RAW_MAX}%">좋아요!</div>
-        <div class="gauge-zone raw" style="top:${100 - RAW_MAX}%;height:${RAW_MAX}%">더 익혀요!</div>
+        <div class="gauge-zone raw" style="top:${100 - RAW_MAX}%;height:${RAW_MAX}%">익혀요!</div>
       </div>
       <div class="gauge-needle"></div><div class="gauge-pct">0%</div><div class="gauge-lamp"></div></div>`;
     cookUI.gauge = g;
@@ -1809,7 +1809,7 @@
 
     sideUI.tray = makeTray(sc, C.sides.tray);
     sideUI.memo = makeMemo(sc, C.sides.memo);
-    sideUI.memo.style.fontSize = "36px";
+    sideUI.memo.style.fontSize = "27px";
     setMemo(sideUI.memo, "사이드를 골라 트레이에 올려요", "없어도 괜찮아요");
     sideUI.prev = el("button", "tape-btn", sc, { text: "← 재료 수정" });
     place(sideUI.prev, C.sides.prevBtn.x, C.sides.prevBtn.y);
@@ -2257,186 +2257,38 @@
     return c;
   }
 
-  function roundRect(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
-  function drawTray(g, x, y, w, h) {
-    if (hasImg(C.images.tray)) {
-      g.drawImage(IMG[C.images.tray].img, x, y, w, h);
-      return;
-    }
-    g.save();
-    g.shadowColor = "rgba(0,0,0,0.5)";
-    g.shadowBlur = 40;
-    g.shadowOffsetY = 24;
-    const gr = g.createLinearGradient(x, y, x + w, y + h);
-    gr.addColorStop(0, "#3b3f3a");
-    gr.addColorStop(0.6, "#232622");
-    gr.addColorStop(1, "#191b18");
-    g.fillStyle = gr;
-    roundRect(g, x, y, w, h, 34);
-    g.fill();
-    g.restore();
-    const ins = w * C.trayInset;
-    g.fillStyle = "#efe4cc";
-    roundRect(g, x + ins, y + ins, w - ins * 2, h - ins * 2, 10);
-    g.fill();
-    if (hasImg(C.images.trayPaper)) {
-      g.save();
-      roundRect(g, x + ins, y + ins, w - ins * 2, h - ins * 2, 10);
-      g.clip();
-      g.drawImage(
-        IMG[C.images.trayPaper].img,
-        x + ins,
-        y + ins,
-        w - ins * 2,
-        h - ins * 2,
-      );
-      g.restore();
-      return;
-    }
-    g.save();
-    roundRect(g, x + ins, y + ins, w - ins * 2, h - ins * 2, 10);
-    g.clip();
-    g.strokeStyle = "rgba(39,61,29,0.07)";
-    g.lineWidth = 2;
-    for (let i = -h; i < w; i += 22) {
-      g.beginPath();
-      g.moveTo(x + i, y + h);
-      g.lineTo(x + i + h, y);
-      g.stroke();
-    }
-    g.restore();
-  }
-
+  // 저장 이미지: 배경 없이(투명) 포케 그릇 + 담은 재료만, 내용에 맞춰 여백을 잘라냄
   async function buildSaveCanvas() {
-    await document.fonts.ready;
-    const SW = C.saveImage.width,
-      SH = C.saveImage.height;
+    const W = C.saveImage.width;
+    const bowl = IMG[C.images.bowl];
+    const d = W * 0.8; // 그릇 밖으로 삐져나온 재료가 잘리지 않도록 여유를 둠
     const c = document.createElement("canvas");
-    c.width = SW;
-    c.height = SH;
+    c.width = W;
+    c.height = Math.round(d * (bowl.h / bowl.w) + (W - d));
     const g = c.getContext("2d");
-    // 배경: 스테인리스 조리대
-    const bg = IMG[C.images.bgKitchen];
-    if (bg && bg.ok) {
-      const s = Math.max(SW / bg.w, SH / bg.h);
-      g.drawImage(
-        bg.img,
-        (SW - bg.w * s) / 2,
-        (SH - bg.h * s) / 2,
-        bg.w * s,
-        bg.h * s,
-      );
-    } else {
-      g.fillStyle = "#b9bdc1";
-      g.fillRect(0, 0, SW, SH);
-    }
-    // 타이틀 메모
-    g.save();
-    g.translate(SW / 2, 120);
-    g.rotate(-0.025);
-    g.shadowColor = "rgba(0,0,0,0.3)";
-    g.shadowBlur = 18;
-    g.shadowOffsetY = 8;
-    g.fillStyle = "#fffdf6";
-    g.fillRect(-300, -82, 600, 164);
-    g.shadowColor = "transparent";
-    g.fillStyle = "#273d1d";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = "110px 'Nanum Pen Script', cursive";
-    g.fillText("나만의 포케", 0, -6);
-    g.restore();
-    // 트레이
-    const TR = fitTray({ x: 40, y: 250, width: SW - 80, height: 800 });
-    const tx = TR.x,
-      ty = TR.y,
-      tw = TR.width,
-      th = TR.height;
-    drawTray(g, tx, ty, tw, th);
-    const L = layoutTray(tw, th, state.sides);
-    drawPoke(
-      g,
-      tx + L.poke.x + L.poke.d / 2,
-      ty + L.poke.y + L.poke.d / 2,
-      L.poke.d,
-    );
-    for (const it of L.items) {
-      g.save();
-      g.shadowColor = "rgba(0,0,0,0.35)";
-      g.shadowBlur = 16;
-      g.shadowOffsetY = 10;
-      g.drawImage(
-        IMG[trayImg(SIDE[it.id])].img,
-        tx + it.x,
-        ty + it.y,
-        it.w,
-        it.h,
-      );
-      g.restore();
-    }
-    // 하단 영수증 띠
-    const t = nutritionTotals();
-    g.save();
-    g.shadowColor = "rgba(0,0,0,0.25)";
-    g.shadowBlur = 14;
-    g.shadowOffsetY = 6;
-    g.fillStyle = "#fbf8ef";
-    g.fillRect(60, 1092, SW - 120, 200);
-    g.restore();
-    g.fillStyle = "#222";
-    g.textAlign = "left";
-    g.textBaseline = "alphabetic";
-    g.font = "bold 30px 'Nanum Gothic Coding', monospace";
-    g.fillText(
-      `단백질 ${fmt(t.protein)}g · ${fmt(t.calories, 0)}kcal`,
-      90,
-      1142,
-    );
-    g.font = "22px 'Nanum Gothic Coding', monospace";
-    const names = [...aggregate().values()]
-      .map((r) => ING[r.id].name + (r.qty > 1 ? `×${r.qty}` : ""))
-      .join(", ");
-    wrapText(g, names, 90, 1180, SW - 180, 30, 2);
-    g.fillStyle = "#777";
-    g.font = "16px 'Nanum Gothic Coding', monospace";
-    g.fillText(window.NUTRITION_NOTICE, 90, 1270);
-    // 로고
-    const lg = IMG[C.images.logo];
-    if (lg && lg.ok) {
-      const lw = 260,
-        lh = lw * (lg.h / lg.w);
-      g.drawImage(lg.img, SW / 2 - lw / 2, SH - lh - 22, lw, lh);
-    }
-    return c;
-  }
-  function wrapText(g, text, x, y, maxW, lh, maxLines) {
-    const words = text.split(" ");
-    let line = "",
-      n = 0;
-    for (let i = 0; i < words.length; i++) {
-      const test = line + words[i] + " ";
-      if (g.measureText(test).width > maxW && line) {
-        g.fillText(line, x, y);
-        y += lh;
-        line = words[i] + " ";
-        if (++n >= maxLines - 1) {
-          line = words.slice(i).join(" ");
-          break;
+    drawPoke(g, W / 2, c.height / 2, d);
+    // 투명 여백 잘라내기
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++)
+      for (let x = 0; x < c.width; x++)
+        if (px[(y * c.width + x) * 4 + 3] > 8) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
         }
-      } else line = test;
-    }
-    let out = line.trim();
-    while (g.measureText(out).width > maxW && out.length > 1)
-      out = out.slice(0, -2) + "…";
-    g.fillText(out, x, y);
+    if (x1 < 0) return c;
+    const m = Math.round(W * 0.02);
+    x0 = Math.max(0, x0 - m);
+    y0 = Math.max(0, y0 - m);
+    x1 = Math.min(c.width - 1, x1 + m);
+    y1 = Math.min(c.height - 1, y1 + m);
+    const out = document.createElement("canvas");
+    out.width = x1 - x0 + 1;
+    out.height = y1 - y0 + 1;
+    out.getContext("2d").drawImage(c, -x0, -y0);
+    return out;
   }
   const toBlob = (c) => new Promise((r) => c.toBlob(r, "image/png"));
   function download(blob) {

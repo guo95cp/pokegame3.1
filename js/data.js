@@ -89,7 +89,7 @@
     },
     {
       id: "ogok",
-      name: "무설탕 오곡 라떼",
+      name: "오곡 프로틴 라떼",
       image: "img/sides/side-ogok-latte.webp",
       trayImage: "img/sides/side-ogok-latte-top.webp",
       shot: "front",
