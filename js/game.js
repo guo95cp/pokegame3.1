@@ -2047,7 +2047,7 @@
     const sc = SCENES.result.el;
     el("img", "scene-bg", sc, { alt: "" }).src = isrc(C.images.bgKitchen);
     resUI.title = el("div", "result-title", sc, {
-      html: "나만의 포케<small>YOUNGKCAL POKE · 서빙 완료</small>",
+      html: "<img src='" + isrc(C.images.logo) + "' alt='로고' /><small>이미지를 저장하고 자랑해보세요!<small><small>추첨을 통해 식사권과 기념품을 드려요!<small>",
     });
     resUI.tray = makeTray(sc, C.result.tray);
     const rr = C.result.receipt;

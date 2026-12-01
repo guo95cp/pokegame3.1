@@ -38,7 +38,7 @@ window.CONFIG = {
     station: { x: 32, y: 1000, width: 1016, binSize: 108, gap: 8, cols: { base: 2, protein: 6, veggie: 8 } },
     bowl: { x: 340, y: 560, size: 640, dropRadius: 0.39, placeRadius: 0.33 },
     memo: { x: 28, y: 22, width: 600 },
-    printer: { x: 664, y: 14, width: 400, maxLines: 250 },
+    printer: { x: 664, y: 14, width: 400, maxLines: 480 },
     plate: { x: 850, y: 860, size: 220 },
     trash: { x: 270, y: 1790, size: 190 },   // 다시 하기 버튼 오른쪽
     complete: { x: 920, y: 1785, width: 210 },
