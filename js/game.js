@@ -130,25 +130,49 @@
   stage.style.height = px(H);
   let S = 1,
     OX = 0,
-    OY = 0;
+    OY = 0,
+    ROT = 0; // 무대 회전(0 · 90 · -90)
   const finePointer = window.matchMedia("(pointer: fine)").matches;
   if (finePointer) stage.classList.add("fine-pointer");
 
   function fit() {
-    const vw = window.innerWidth,
-      vh = window.innerHeight;
-    S = Math.min(vw / W, vh / H);
-    OX = (vw - W * S) / 2;
-    OY = (vh - H * S) / 2;
-    stage.style.transform = `translate(${OX}px, ${OY}px) scale(${S})`;
-    // 세로 전용 게임: 휴대폰을 가로로 눕히면 안내
-    const landscapeMobile = vw > vh && !finePointer;
-    document.body.classList.toggle("landscape-mobile", landscapeMobile);
+    // 안드로이드는 첫 로딩 때 innerWidth/Height 를 실제보다 크게 줄 수 있어 문서 크기와 비교해 작은 값을 사용
+    const root = document.documentElement;
+    const vw = Math.min(window.innerWidth, root.clientWidth),
+      vh = Math.min(window.innerHeight, root.clientHeight);
+    if (!vw || !vh) return; // 앱 내 브라우저: 크기가 아직 0이면 ResizeObserver 가 다시 호출
+    // 세로 전용 게임: 웹페이지는 폰 회전을 막을 수 없으므로, 눕힌 만큼 무대를 반대로 돌려 세로로 고정
+    const ang = screenAngle();
+    ROT = vw > vh && !finePointer ? (ang === 90 ? -90 : ang === 270 ? 90 : 0) : 0;
+    S = ROT ? Math.min(vw / H, vh / W) : Math.min(vw / W, vh / H);
+    const w = (ROT ? H : W) * S,
+      h = (ROT ? W : H) * S;
+    // 회전 기준점이 무대 왼쪽 위라서, 돌린 뒤 화면 안으로 들어오도록 시작점을 옮김
+    OX = (vw - w) / 2 + (ROT === 90 ? w : 0);
+    OY = (vh - h) / 2 + (ROT === -90 ? h : 0);
+    stage.style.transform = `translate(${OX}px, ${OY}px) rotate(${ROT}deg) scale(${S})`;
+  }
+  // 폰이 돌아간 각도(0 · 90 · 180 · 270). 구형 iOS 는 window.orientation(-90 · 0 · 90) 사용
+  function screenAngle() {
+    const so = window.screen && window.screen.orientation;
+    const a = so && typeof so.angle === "number" ? so.angle : window.orientation;
+    return ((a || 0) + 360) % 360;
   }
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", () => setTimeout(fit, 250));
+  if (window.screen && screen.orientation && screen.orientation.addEventListener)
+    screen.orientation.addEventListener("change", fit);
+  // resize 이벤트 없이 화면 크기가 뒤늦게 확정되는 경우(QR 스캐너 등 앱 내 브라우저) 대비
+  window.addEventListener("load", fit);
+  window.addEventListener("pageshow", fit);
+  if (window.ResizeObserver)
+    new ResizeObserver(fit).observe(document.documentElement);
   fit();
-  const toStage = (e) => ({ x: (e.clientX - OX) / S, y: (e.clientY - OY) / S });
+  const toStage = (e) => {
+    const u = (e.clientX - OX) / S,
+      v = (e.clientY - OY) / S;
+    return ROT === -90 ? { x: -v, y: u } : ROT === 90 ? { x: v, y: -u } : { x: u, y: v };
+  };
 
   /* ============================================================
    *  장면 전환 — 애니메이션 없이 즉시 교체
@@ -2430,7 +2454,10 @@
         decoding: "async",
       });
       im.src = encodeURI(u);
-      el("span", "", p, { text: `No.${list.length - i}` });
+      // 이름은 js/honor.js 의 HONOR_NAMES 에서 파일명(확장자 제외)으로 찾음
+      const key = u.split("/").pop().replace(/\.[^.]+$/, "");
+      const name = (window.HONOR_NAMES || {})[key];
+      el("span", "", p, { text: name || `No.${list.length - i}` });
     });
   }
   function closeHonor() {

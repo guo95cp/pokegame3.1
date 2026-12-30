@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <title>영칼로리포케 주방 — 나만의 포케 만들기</title>
     <meta
@@ -26,9 +26,6 @@
   </head>
   <body>
     <div id="backdrop" aria-hidden="true"></div>
-    <p id="rotateHint" role="note">
-      휴대폰을 세로로 돌리면 더 크게 즐길 수 있어요!
-    </p>
 
     <div id="stage" aria-label="영칼로리포케 주방">
       <div id="world">
@@ -76,12 +73,12 @@
         <div id="honorBoard" aria-hidden="true">
           <div class="cork">
             <div class="cork-head">
-              <img class="cork-title" alt="명예의 포케 전당" /><button
-                class="tape-btn"
-                id="honorClose"
-              >
-                돌아가기
+              <button id="honorClose" class="cork-back" aria-label="돌아가기">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path d="M42 24H7M21 9L6 24l15 15" />
+                </svg>
               </button>
+              <img class="cork-title" alt="명예의 포케 전당" />
             </div>
             <div class="cork-grid" id="honorGrid"></div>
             <p class="cork-empty" id="honorEmpty">
